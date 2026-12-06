@@ -35,6 +35,7 @@ This project is licensed under the MIT License.
 ## Contributing
 
 We welcome contributions! Please follow these steps:
+
 1. Fork the repository.
 2. Create a new branch for your feature or bugfix (`git checkout -b feature/my-feature`).
 3. Commit your changes (`git commit -m 'Add some feature'`).
@@ -42,6 +43,7 @@ We welcome contributions! Please follow these steps:
 5. Open a Pull Request for review.
 
 Tasks to do:
+
 - Make sure you can ask a question and send it with files still processing. the request to the llm should wait until the file rag pipline finishs before providing the context to the llm.
 - Add multiple rag file upload and no need to wait for previous upload to finish to add a new one.
 

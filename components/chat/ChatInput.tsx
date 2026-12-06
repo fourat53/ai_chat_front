@@ -15,6 +15,7 @@ import {
 import FilesButton from "@/components/buttons/FilesButton";
 import FilesSelect from "@/components/selects/FilesSelect";
 import ModelsSelect from "@/components/selects/ModelsSelect";
+import ToolsSelect from "@/components/selects/ToolsSelect";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth/auth-client";
 import { useChatStore } from "@/store/useChatStore";
@@ -31,6 +32,7 @@ export default function ChatInput() {
 		setPendingMeta,
 		input,
 		setInput,
+		selectedMcpServerIds,
 	} = useChatStore(
 		useShallow((state) => ({
 			selectedModel: state.selectedModel,
@@ -39,6 +41,7 @@ export default function ChatInput() {
 			setPendingMeta: state.setPendingMeta,
 			input: state.input,
 			setInput: state.setInput,
+			selectedMcpServerIds: state.selectedMcpServerIds,
 		})),
 	);
 
@@ -113,6 +116,10 @@ export default function ChatInput() {
 						model: selectedModel.id,
 						baseUrl: selectedProvider.baseUrl,
 						ragFiles: ragFiles.length ? ragFiles : undefined,
+						mcpServerIds:
+							session?.user && selectedMcpServerIds.length > 0
+								? selectedMcpServerIds
+								: undefined,
 					},
 				},
 			);
@@ -162,6 +169,7 @@ export default function ChatInput() {
 				<div className="flex flex-wrap items-center sm:gap-2">
 					<FilesButton />
 					<FilesSelect />
+					<ToolsSelect />
 				</div>
 				<div className="flex flex-wrap items-center justify-end gap-1 sm:gap-2">
 					<ModelsSelect />

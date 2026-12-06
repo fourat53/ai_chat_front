@@ -1,12 +1,25 @@
+import { z } from "zod";
 import { textOf } from "@/client/message.client";
 import { resolveUserApiKey } from "@/lib/api-keys/user-key";
 import { getUserIdOrNull } from "@/lib/auth/session";
+import { forwardMcpRequest } from "@/lib/mcp/proxy";
+import { MAX_MCP_SERVERS_PER_CHAT } from "@/types/mcp.type";
 import type { Message } from "@/types/message.type";
+import { PROVIDERS } from "@/types/provider.type";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type HistoryTurn = { role: "user" | "assistant"; content: string };
+
+const mcpServerIdsSchema = z
+	.array(z.string().min(1).max(200))
+	.max(MAX_MCP_SERVERS_PER_CHAT);
+
+const mcpChatConfigSchema = z.object({
+	provider: z.string().min(1).max(100),
+	model: z.string().min(1).max(200),
+});
 
 export async function OPTIONS() {
 	return new Response(null, {
@@ -29,7 +42,17 @@ export async function POST(req: Request) {
 			question: directQuestion,
 			baseUrl,
 			ragFiles: ragFilesRaw,
+			mcpServerIds: mcpServerIdsRaw,
 		} = body;
+
+		const mcpSelection = mcpServerIdsSchema.safeParse(mcpServerIdsRaw ?? []);
+		if (!mcpSelection.success) {
+			return new Response(JSON.stringify({ error: "Invalid MCP selection" }), {
+				status: 400,
+				headers: { "Content-Type": "application/json" },
+			});
+		}
+		const mcpServerIds = mcpSelection.data;
 
 		const turns: HistoryTurn[] = Array.isArray(messages)
 			? messages.flatMap((m: Message) => {
@@ -72,6 +95,53 @@ export async function POST(req: Request) {
 			typeof provider === "string"
 				? await resolveUserApiKey(userId, provider)
 				: null;
+
+		if (mcpServerIds.length > 0) {
+			if (!userId) {
+				return new Response(JSON.stringify({ error: "Unauthorized" }), {
+					status: 401,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			const providerConfig =
+				typeof provider === "string"
+					? PROVIDERS.find((item) => item.id === provider)
+					: undefined;
+			if (!providerConfig) {
+				return new Response(JSON.stringify({ error: "Invalid chat config" }), {
+					status: 400,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			const config = mcpChatConfigSchema.safeParse({
+				provider: providerConfig.id,
+				model,
+			});
+			if (!config.success) {
+				return new Response(JSON.stringify({ error: "Invalid chat config" }), {
+					status: 400,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			return forwardMcpRequest({
+				userId,
+				method: "POST",
+				pathWithQuery: "/llm/chat",
+				body: {
+					provider: config.data.provider,
+					model: config.data.model,
+					question,
+					history,
+					base_url: providerConfig.baseUrl,
+					api_key: userApiKey,
+					mcp_server_ids: mcpServerIds,
+					index_ids: ragFiles.map((file) => file.indexId),
+				},
+				signal: req.signal,
+				timeoutMs: 300_000,
+				stream: true,
+			});
+		}
 
 		const endpoint = ragFiles.length > 0 ? "/rag/query" : "/llm/query";
 

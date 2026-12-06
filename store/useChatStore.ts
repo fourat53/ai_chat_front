@@ -1,6 +1,10 @@
 import { create } from "zustand";
 import type { Conversation } from "@/types/conversation.type";
 import type { ConvFile } from "@/types/file.type";
+import {
+	MAX_MCP_SERVERS_PER_CHAT,
+	type MCPServerSummary,
+} from "@/types/mcp.type";
 import type { MessageMeta } from "@/types/message.type";
 import type { Model } from "@/types/model.type";
 import type { Provider } from "@/types/provider.type";
@@ -36,6 +40,13 @@ interface ChatState {
 	// Input
 	input: string;
 	setInput: (input: string) => void;
+
+	// MCP
+	mcpServers: MCPServerSummary[];
+	setMcpServers: (servers: MCPServerSummary[]) => void;
+	selectedMcpServerIds: string[];
+	setSelectedMcpServerIds: (ids: string[]) => void;
+	toggleMcpServer: (id: string) => void;
 
 	// RAG files
 	convFiles: Record<string, ConvFile[]>;
@@ -88,6 +99,8 @@ const useChatStore = create<ChatState>((set) => ({
 			selectedConv: null,
 			pendingMeta: null,
 			convFiles: {},
+			mcpServers: [],
+			selectedMcpServerIds: [],
 		}),
 	selectedConv: null,
 	setSelectedConv: (conversation: Conversation | null) =>
@@ -128,6 +141,36 @@ const useChatStore = create<ChatState>((set) => ({
 	// Input
 	input: "",
 	setInput: (input: string) => set({ input }),
+
+	// MCP
+	mcpServers: [],
+	setMcpServers: (mcpServers) =>
+		set((state) => (state.mcpServers === mcpServers ? state : { mcpServers })),
+	selectedMcpServerIds: [],
+	setSelectedMcpServerIds: (ids) =>
+		set((state) => {
+			const next = [...new Set(ids)];
+			const unchanged =
+				state.selectedMcpServerIds.length === next.length &&
+				next.every((id, index) => state.selectedMcpServerIds[index] === id);
+			return unchanged ? state : { selectedMcpServerIds: next };
+		}),
+	toggleMcpServer: (id) =>
+		set((state) => {
+			if (state.selectedMcpServerIds.includes(id)) {
+				return {
+					selectedMcpServerIds: state.selectedMcpServerIds.filter(
+						(serverId) => serverId !== id,
+					),
+				};
+			}
+			if (state.selectedMcpServerIds.length >= MAX_MCP_SERVERS_PER_CHAT) {
+				return state;
+			}
+			return {
+				selectedMcpServerIds: [...state.selectedMcpServerIds, id],
+			};
+		}),
 
 	// RAG files
 	convFiles: {},
