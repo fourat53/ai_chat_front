@@ -15,14 +15,22 @@ type ForwardMcpRequestOptions = {
 	stream?: boolean;
 };
 
+function missingConfiguration(): string[] {
+	const missing: string[] = [];
+	if (!process.env.RAG_URL) missing.push("RAG_URL");
+	if (!process.env.MCP_INTERNAL_SECRET) missing.push("MCP_INTERNAL_SECRET");
+	return missing;
+}
+
 function configurationError(): NextResponse | null {
-	if (!process.env.RAG_URL || !process.env.MCP_INTERNAL_SECRET) {
-		return NextResponse.json(
-			{ error: "MCP is not configured." },
-			{ status: 503 },
-		);
-	}
-	return null;
+	const missing = missingConfiguration();
+	if (missing.length === 0) return null;
+
+	console.error(`MCP proxy is not configured: missing ${missing.join(", ")}`);
+	return NextResponse.json(
+		{ error: "MCP is not configured." },
+		{ status: 503 },
+	);
 }
 
 function upstreamError(error: unknown): NextResponse {
